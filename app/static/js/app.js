@@ -20,6 +20,51 @@ let currentRunId = null;
 let lastEventTime = Date.now();
 let heartbeatCheckTimer = null;
 
+// Provider status — fetched on load and updated after switches
+async function fetchProviderStatus() {
+  try {
+    const res = await fetch("/provider");
+    if (!res.ok) return;
+    const data = await res.json();
+    updateProviderChip(data.active_provider);
+  } catch (_) {}
+}
+
+function updateProviderChip(provider) {
+  const chip = $("providerChip");
+  if (!chip) return;
+  if (provider === "gemini") {
+    chip.textContent = "🔵 Gemini";
+    chip.style.background = "#dbeafe";
+    chip.style.color = "#1d4ed8";
+  } else {
+    chip.textContent = "🟢 GPT";
+    chip.style.background = "#dcfce7";
+    chip.style.color = "#15803d";
+  }
+}
+
+async function toggleProvider() {
+  try {
+    const chip = $("providerChip");
+    const current = chip && chip.textContent.includes("Gemini") ? "gemini" : "openai";
+    const next = current === "openai" ? "gemini" : "openai";
+    await fetch("/provider", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: next }),
+    });
+    updateProviderChip(next);
+    // Sync the mode dropdown when manually switching to Gemini
+    const modeEl = $("modelMode");
+    if (modeEl && next === "gemini") modeEl.value = "gemini-2.5-flash";
+    if (modeEl && next === "openai" && modeEl.value === "gemini-2.5-flash") modeEl.value = "";
+  } catch (_) {}
+}
+
+$("providerChip") && $("providerChip").addEventListener("click", toggleProvider);
+fetchProviderStatus();
+
 async function copyText(text) {
   if (!text || text.trim() === "" || text.trim() === "{}") {
     statusEl.textContent = "Nothing to copy yet.";

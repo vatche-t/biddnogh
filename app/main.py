@@ -115,6 +115,14 @@ async def generate_bid_stream(
 
                 final_response = state_to_response(accumulated)
                 agent._run_logger.log(accumulated, prompt_version=agent.prompt_version)
+                if final_response.status == "success" and final_response.bid:
+                    await run_in_threadpool(
+                        agent.rag.store,
+                        run_id=run_id,
+                        job_text=request.description,
+                        proposal=final_response.bid.copy_ready_text,
+                        platform=final_response.bid.platform,
+                    )
                 yield (
                     "data: "
                     f"{json.dumps({'event': 'done', 'run_id': run_id, 'payload': final_response.model_dump()})}"
@@ -150,10 +158,11 @@ async def set_bid_outcome(
     run_id: str,
     body: BidOutcomeUpdate,
     tracker: Annotated[OutcomeTracker, Depends(get_outcome_tracker)],
+    agent: Annotated[BidAgent, Depends(get_agent)],
 ) -> BidOutcomeResponse:
     result = tracker.upsert(run_id, body.status, body.notes)
     # Update RAG store outcome so future retrievals are filtered correctly
-    get_agent().rag.update_outcome(run_id, body.status)
+    agent.rag.update_outcome(run_id, body.status)
     return BidOutcomeResponse(**result)
 
 
@@ -199,9 +208,35 @@ async def re_critique(
         description=body.description if len(body.description) >= 30 else body.description.ljust(30),
         platform=body.platform,
     )
-    return run_quality_checks(
+    report = run_quality_checks(
         draft,
         request,
         agent.context.banned_phrases,
         agent.context.profile,
     )
+    if report.passed and report.score == 0:
+        report.score = 1.0
+    return report
+
+
+class ProviderOverride(BaseModel):
+    provider: str  # "openai" or "gemini"
+
+
+@app.get("/provider")
+async def get_provider(agent: Annotated[BidAgent, Depends(get_agent)]) -> dict:
+    return {
+        "active_provider": agent.active_provider,
+        "openai_model": agent.settings.model,
+        "gemini_fallback_model": agent.settings.gemini_fallback_model,
+        "gemini_available": bool(agent.settings.gemini_api_key),
+    }
+
+
+@app.post("/provider")
+async def set_provider(
+    body: ProviderOverride,
+    agent: Annotated[BidAgent, Depends(get_agent)],
+) -> dict:
+    agent.set_provider(body.provider)
+    return {"active_provider": agent.active_provider}

@@ -18,7 +18,7 @@ from app.rag import BidRAGStore
 from app.formatting import normalize_bid_draft, strengthen_direct_answer_draft
 from app.profile import AgentContext, load_agent_context
 from app.prompts import analysis_prompt, match_prompt, research_prompt, revision_prompt, score_prompt, writer_prompt
-from app.quality import run_quality_checks
+from app.quality import filter_client_screening_questions, run_quality_checks
 from app.schemas import (
     BidDraft,
     GenerateBidRequest,
@@ -54,6 +54,8 @@ class BidAgent:
         self._checkpointer = self._create_checkpointer()
         self._workflow = build_bid_workflow(self).compile(checkpointer=self._checkpointer)
         self._run_logger = RunLogger(self.settings.log_path, self._cost_tracker)
+        # Probe OpenAI on startup — switch to Gemini automatically if unavailable
+        self.active_provider: str = self._probe_openai()
 
     def _compute_prompt_version(self) -> str:
         from app.prompts import (
@@ -172,17 +174,22 @@ class BidAgent:
         )
 
     def analyze_job(self, request: GenerateBidRequest) -> JobAnalysis:
-        return self._parse_response(
+        analysis = self._parse_response(
             output_type=JobAnalysis,
             model=request.model or self.settings.model,
             messages=analysis_prompt(request),
         )
+        analysis.screening_questions = filter_client_screening_questions(
+            request.description,
+            analysis.screening_questions,
+        )
+        return analysis
 
     def research_job(self, request: GenerateBidRequest, analysis: JobAnalysis) -> ResearchSummary:
         tools: list[dict[str, Any]] = []
         if not self.settings.disable_web_search:
             tools.append({
-                "type": "web_search_preview",
+                "type": "web_search",
                 "search_context_size": "medium",
             })
 
@@ -288,6 +295,32 @@ class BidAgent:
             revision_guidance=llm_report.revision_guidance,
         )
 
+    def _probe_openai(self) -> str:
+        """Send a minimal request to verify OpenAI API access. Returns 'openai' or 'gemini'."""
+        if not self.settings.gemini_api_key:
+            return "openai"  # no Gemini key — can't fall back anyway
+        try:
+            self.client.responses.create(
+                model=self.settings.model,
+                input=[{"role": "user", "content": "1"}],
+                max_output_tokens=1,
+            )
+            logger.info("provider_probe: OpenAI API healthy, using OpenAI")
+            return "openai"
+        except Exception as exc:
+            logger.warning(
+                "provider_probe: OpenAI unavailable (%s: %s), switching to Gemini %s",
+                type(exc).__name__, str(exc)[:120], self.settings.gemini_fallback_model,
+            )
+            return "gemini"
+
+    def set_provider(self, provider: str) -> None:
+        """Manually override the active provider ('openai' or 'gemini')."""
+        if provider not in ("openai", "gemini"):
+            raise ValueError(f"provider must be 'openai' or 'gemini', got {provider!r}")
+        self.active_provider = provider
+        logger.info("provider_override: active_provider set to %s", provider)
+
     @staticmethod
     def _is_retryable_gemini_error(exc: Exception) -> bool:
         """Retry transient server errors; fail fast on auth and bad-request errors."""
@@ -308,8 +341,10 @@ class BidAgent:
         *,
         reasoning_effort: str | None = None,
     ) -> ParsedModel:
-        if "gemini" in model.lower():
-            return self._parse_response_gemini(output_type, model, messages, tools)
+        # Route to Gemini if active_provider is gemini, or if the model is a Gemini model
+        if "gemini" in model.lower() or self.active_provider == "gemini":
+            gemini_model = model if "gemini" in model.lower() else self.settings.gemini_fallback_model
+            return self._parse_response_gemini(output_type, gemini_model, messages, tools)
 
         kwargs: dict[str, Any] = {
             "model": model,
@@ -326,7 +361,20 @@ class BidAgent:
         if max_tool_calls is not None:
             kwargs["max_tool_calls"] = max_tool_calls
 
-        response = self._call_responses_parse(**kwargs)
+        try:
+            response = self._call_responses_parse(**kwargs)
+        except RateLimitError as exc:
+            if self.settings.gemini_api_key:
+                logger.warning(
+                    "_parse_response: OpenAI quota/rate-limit exceeded (%s), "
+                    "auto-switching to Gemini %s",
+                    str(exc)[:80], self.settings.gemini_fallback_model,
+                )
+                self.active_provider = "gemini"
+                return self._parse_response_gemini(
+                    output_type, self.settings.gemini_fallback_model, messages, tools
+                )
+            raise
         if hasattr(response, "usage") and response.usage is not None:
             u = response.usage
             details = getattr(u, "input_tokens_details", None)
@@ -378,7 +426,7 @@ class BidAgent:
         if system_instruction:
             config.system_instruction = system_instruction
 
-        if tools and any(t.get("type") == "web_search" for t in tools):
+        if tools and any(t.get("type") in {"web_search", "web_search_preview"} for t in tools):
             config.tools = [types.Tool(google_search=types.GoogleSearch())]
 
         @retry(

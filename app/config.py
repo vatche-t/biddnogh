@@ -51,6 +51,7 @@ class Settings:
     rag_db_path: Path = Path(os.getenv("BID_AGENT_RAG_DB_PATH", "data/bid_rag.sqlite"))
     fallback_model: str = os.getenv("BID_AGENT_FALLBACK_MODEL", "gpt-5.4-mini")
     fallback_model_enabled: bool = _as_bool(os.getenv("BID_AGENT_FALLBACK_MODEL_ENABLED"), True)
+    gemini_fallback_model: str = os.getenv("BID_AGENT_GEMINI_FALLBACK_MODEL", "gemini-2.5-flash")
     langsmith_project: str = os.getenv("LANGCHAIN_PROJECT", "freelance-bid-agent")
 
 

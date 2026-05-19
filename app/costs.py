@@ -14,11 +14,14 @@ _cost_context: contextvars.ContextVar[tuple[str, str]] = contextvars.ContextVar(
 
 # (input_per_1k, output_per_1k, cached_per_1k)
 _PRICING: dict[str, tuple[float, float, float]] = {
-    "gpt-5.5":      (0.00500, 0.01500, 0.00250),  # estimated from OpenAI tier
-    "gpt-5.4-mini": (0.00075, 0.00450, 0.000375),
-    "gpt-5":        (0.00075, 0.00450, 0.000375),
-    "gpt-4o-mini":  (0.00015, 0.00060, 0.000075),
-    "gpt-4o":       (0.00250, 0.01000, 0.001250),
+    "gpt-5.5":          (0.00500, 0.01500, 0.00250),
+    "gpt-5.4-mini":     (0.00075, 0.00450, 0.000375),
+    "gpt-5":            (0.00075, 0.00450, 0.000375),
+    "gpt-4o-mini":      (0.00015, 0.00060, 0.000075),
+    "gpt-4o":           (0.00250, 0.01000, 0.001250),
+    "gemini-2.5-flash": (0.00030, 0.00250, 0.000150),  # $0.30/$2.50 per 1M
+    "gemini-2.5":       (0.00030, 0.00250, 0.000150),
+    "gemini":           (0.00030, 0.00250, 0.000150),
 }
 _DEFAULT_PRICING: tuple[float, float, float] = (0.00250, 0.01000, 0.001250)
 
