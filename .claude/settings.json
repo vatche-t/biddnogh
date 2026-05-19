@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "ruflo-core@ruflo": true
+  },
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch",
+      "Bash(npx tsc)",
+      "Bash(curl -s *)",
+      "Bash(node --check *)"
+    ]
+  }
+}

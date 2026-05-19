@@ -1,0 +1,81 @@
+{
+  "_schema_version": 1,
+  "_description": "Golden set for regression testing proposal quality. Each example has a job post, a good proposal, and human scores (1-5) per criterion. Add real winning proposals here as you collect them.",
+  "examples": [
+    {
+      "id": "gs-001",
+      "job_type": "build",
+      "platform": "upwork",
+      "job_post": "We need a senior Python developer to build a FastAPI backend for our SaaS application. The backend needs to connect to PostgreSQL, support JWT auth, and expose REST endpoints for a React frontend. Budget $2000-4000. Timeline: 4 weeks.",
+      "ideal_proposal": "Your FastAPI backend needs a clean foundation before your React team gets blocked — I've built this exact stack for three B2B products. I'm Vatche, a Senior AI/ML Engineer who designs FastAPI and PostgreSQL systems with JWT auth layers and typed REST contracts that frontends can consume without guessing. I would start by mapping your data model to Pydantic schemas, wire the PostgreSQL connection with async SQLAlchemy, add a JWT middleware layer, and document every endpoint in OpenAPI so your React team has a live spec from day one. What's the most complex data relationship in your schema — any many-to-many tables or soft-delete patterns I should account for?",
+      "human_scores": {
+        "hook_quality": 5,
+        "proof_accuracy": 5,
+        "solution_specificity": 4,
+        "cta_quality": 5,
+        "overall": 5
+      },
+      "notes": "Strong results hook, specific tech stack, good CTA"
+    },
+    {
+      "id": "gs-002",
+      "job_type": "maintain",
+      "platform": "upwork",
+      "job_post": "Looking for Django developer to fix performance issues on our e-commerce site. Pages taking 8+ seconds to load. PostgreSQL queries are slow. Ongoing contract preferred.",
+      "ideal_proposal": "Your Django store's 8-second page loads are almost always a symptom of N+1 queries or missing indexes — both fixable without touching your business logic. I'm Vatche, and I've reduced query latency by 67% (from 900ms to 300ms) across 10+ seller-facing features by profiling PostgreSQL query plans and tightening ORM access patterns. I would run Django Debug Toolbar on your slowest pages, identify the top 5 query offenders, add targeted indexes, and apply select_related and prefetch_related to collapse the N+1 chains. What's your current database size and are you using any caching layer like Redis?",
+      "human_scores": {
+        "hook_quality": 5,
+        "proof_accuracy": 5,
+        "solution_specificity": 5,
+        "cta_quality": 4,
+        "overall": 5
+      },
+      "notes": "Excellent — uses real metric from profile, specific diagnosis"
+    },
+    {
+      "id": "gs-003",
+      "job_type": "build",
+      "platform": "upwork",
+      "job_post": "Need ML engineer to build a demand forecasting model for our inventory system. We have 3 years of sales data in CSV. scikit-learn preferred. Must integrate with our existing Python codebase.",
+      "ideal_proposal": "Your Python codebase already has the data foundation — the question is whether you need a forecasting model that is interpretable or one optimised for raw accuracy, because that shapes the scikit-learn approach. I'm Vatche, and I've replaced rule-based inventory heuristics with scikit-learn demand models that cut overstock incidents by 20% at a large FMCG subsidiary. I would start with feature engineering on your CSV (lag features, rolling averages, seasonality flags), benchmark a gradient boosting model against a simpler baseline, and wrap the winner in a predict() function your existing codebase can call. Are your CSV files at daily or weekly granularity, and do you have external signals like promotions or supplier lead times?",
+      "human_scores": {
+        "hook_quality": 4,
+        "proof_accuracy": 5,
+        "solution_specificity": 5,
+        "cta_quality": 5,
+        "overall": 5
+      },
+      "notes": "Good strategic framing, real proof point, specific pipeline"
+    },
+    {
+      "id": "gs-004",
+      "job_type": "build",
+      "platform": "upwork",
+      "job_post": "Looking for someone to build a RAG chatbot for our internal knowledge base. We have 500 PDF documents. Need to use OpenAI. Budget $3000.",
+      "ideal_proposal": "Your RAG chatbot's quality will depend on chunking and retrieval strategy far more than on the LLM itself — getting that wrong is why most 500-document knowledge bases return irrelevant answers. I'm Vatche, and I've built enterprise RAG pipelines that cut internal knowledge retrieval turnaround by 35% across a 200-person organisation using LangChain, Qdrant, and HyDE-style embeddings. I would build the ingestion pipeline to chunk your PDFs with overlap, preserving context across page boundaries, embed with text-embedding-3-small, store in a vector database, and wire a retrieval chain that cites source documents so answers are verifiable. What format are your PDFs — scanned images or machine-readable text?",
+      "human_scores": {
+        "hook_quality": 4,
+        "proof_accuracy": 5,
+        "solution_specificity": 5,
+        "cta_quality": 5,
+        "overall": 5
+      },
+      "notes": "Uses real RAG metric, solid architecture"
+    },
+    {
+      "id": "gs-005",
+      "job_type": "build",
+      "platform": "upwork",
+      "job_post": "Need Python scraper to collect product data from 50 e-commerce websites. Need price, title, description, images. Should run daily. Anti-bot measures present on some sites.",
+      "ideal_proposal": "Your Python scraping pipeline across 50 sites needs a maintainable architecture from the start — brittle selectors are the reason most scrapers fail within weeks of launch. I've built automated Scrapy and Selenium pipelines that increased product catalog coverage by 3x while cutting data acquisition costs by 35%. I would design and build this as a Scrapy project with one spider per site, Playwright for JS-heavy pages with anti-bot measures, structured output to a PostgreSQL schema you can query directly, and daily scheduling via Airflow or cron. Which sites are the highest priority and do any of them require login or have Cloudflare protection?",
+      "human_scores": {
+        "hook_quality": 4,
+        "proof_accuracy": 5,
+        "solution_specificity": 5,
+        "cta_quality": 5,
+        "overall": 4
+      },
+      "notes": "Good architecture, solid proof, practical CTA"
+    }
+  ]
+}

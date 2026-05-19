@@ -1,0 +1,53 @@
+# Environment & secrets
+.env
+.env.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Runtime data — SQLite databases (generated at runtime, not for VCS)
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+data/*.sqlite3
+
+# Run logs & checkpoints (runtime output, can contain sensitive API data)
+data/run_log.jsonl
+data/bid_rag.sqlite
+data/bid_costs.sqlite
+data/bid_outcomes.sqlite
+data/bid_agent_checkpoints.sqlite
+data/bid_agent_checkpoints.sqlite-shm
+data/bid_agent_checkpoints.sqlite-wal
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings (machine-specific, not for VCS)
+.claude/settings.local.json
+
+# Personal documents — do not commit
+*.pdf

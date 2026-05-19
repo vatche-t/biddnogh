@@ -1,0 +1,2 @@
+"""Freelance bid agent package."""
+
