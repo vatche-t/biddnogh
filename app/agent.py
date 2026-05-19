@@ -8,7 +8,16 @@ import uuid
 from typing import Any, TypeVar
 
 from langgraph.checkpoint.sqlite import SqliteSaver
-from openai import APIConnectionError, APITimeoutError, InternalServerError, OpenAI, RateLimitError
+from openai import (
+    APIConnectionError,
+    APITimeoutError,
+    AuthenticationError,
+    BadRequestError,
+    InternalServerError,
+    OpenAI,
+    PermissionDeniedError,
+    RateLimitError,
+)
 from pydantic import BaseModel
 from tenacity import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_exponential
 
@@ -303,10 +312,29 @@ class BidAgent:
             self.client.responses.create(
                 model=self.settings.model,
                 input=[{"role": "user", "content": "1"}],
-                max_output_tokens=1,
+                max_output_tokens=16,
             )
             logger.info("provider_probe: OpenAI API healthy, using OpenAI")
             return "openai"
+        except BadRequestError as exc:
+            logger.warning(
+                "provider_probe: OpenAI probe request was rejected (%s); keeping OpenAI active",
+                str(exc)[:120],
+            )
+            return "openai"
+        except (
+            APIConnectionError,
+            APITimeoutError,
+            AuthenticationError,
+            InternalServerError,
+            PermissionDeniedError,
+            RateLimitError,
+        ) as exc:
+            logger.warning(
+                "provider_probe: OpenAI unavailable (%s: %s), switching to Gemini %s",
+                type(exc).__name__, str(exc)[:120], self.settings.gemini_fallback_model,
+            )
+            return "gemini"
         except Exception as exc:
             logger.warning(
                 "provider_probe: OpenAI unavailable (%s: %s), switching to Gemini %s",

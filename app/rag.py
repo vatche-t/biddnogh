@@ -88,10 +88,6 @@ class BidRAGStore:
         similarity_threshold: float = 0.50,
     ) -> list[dict]:
         """Return top_k most similar past bids. Returns [] if corpus is too small or no results pass threshold."""
-        query_emb = self._embed(job_text)
-        if not query_emb:
-            return []
-
         outcome_levels = {"sent": 1, "responded": 2, "hired": 3}
         min_level = outcome_levels.get(min_outcome or "", 0)
 
@@ -117,6 +113,10 @@ class BidRAGStore:
                 "BidRAGStore.retrieve: only %d eligible examples (need %d), skipping retrieval",
                 len(eligible), min_examples,
             )
+            return []
+
+        query_emb = self._embed(job_text)
+        if not query_emb:
             return []
 
         # Score by cosine similarity

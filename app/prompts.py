@@ -57,6 +57,7 @@ Before outputting JSON, reason through:
 
 Then output the structured analysis. Extract screening_questions if the post asks direct questions.
 If the post contains numbered proposal requirements such as "Please address all three", put each numbered requirement into screening_questions.
+Do not put qualification lists, required skills, deliverables, or your own clarifying questions into screening_questions.
 Create 2-4 suggested_search_queries that research the client's technical problem, not generic proposal writing.
 Set job_type based on your reasoning. Set confidence_score (0.0-1.0) based on how clear the post is. List ambiguous_points if confidence_score < 0.9.
 

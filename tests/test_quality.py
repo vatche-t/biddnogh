@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from app.agent import BidAgent
-from app.quality import _proof_verifiable, run_quality_checks
+from app.quality import _proof_verifiable, filter_client_screening_questions, run_quality_checks
 from app.schemas import BidDraft, GenerateBidRequest, QualityReport
 
 
@@ -153,6 +153,49 @@ def test_quality_rejects_hook_that_ignores_job_specific_technology() -> None:
 
     assert not report.passed
     assert any("Hook is too generic" in e for e in report.errors)
+
+
+def test_quality_accepts_tabular_ml_turnover_hook_with_domain_terms() -> None:
+    request = GenerateBidRequest(
+        description=(
+            "Validating an employee turnover classification model with 30, 60, and 90-day windows. "
+            "Need XGBoost, LightGBM, CatBoost, survival analysis, SHAP, Python, pandas, scikit-learn, and SQL."
+        )
+    )
+    proposal = (
+        "Your turnover model's 30/60/90-day temporal backtest needs leakage-free validation before the probabilities are trustworthy. "
+        "I focus on production tabular ML with clean evaluation, calibration, and explainability. "
+        "I would build as-of feature snapshots, run rolling temporal folds with an embargo gap, score each horizon for calibration and discrimination, "
+        "produce fold-matched SHAP summaries, and compare logistic regression, XGBoost, LightGBM, CatBoost, and a Cox PH survival baseline on the same cutoffs. "
+        "How are you defining the labels for employees still active at cutoff?"
+    )
+    report = run_quality_checks(_draft(proposal), request, [])
+
+    assert report.passed
+
+
+def test_quality_ignores_synthetic_screening_questions_without_client_questions() -> None:
+    description = (
+        "Validating an employee turnover classification model with 30, 60, and 90-day windows. "
+        "Need XGBoost, LightGBM, CatBoost, survival analysis, SHAP, Python, pandas, scikit-learn, and SQL."
+    )
+    request = GenerateBidRequest(description=description)
+    proposal = (
+        "Your turnover model's 30/60/90-day temporal backtest needs leakage-free validation before the probabilities are trustworthy. "
+        "I focus on production tabular ML with clean evaluation, calibration, and explainability. "
+        "I would build as-of feature snapshots, run rolling temporal folds with an embargo gap, score each horizon for calibration and discrimination, "
+        "produce fold-matched SHAP summaries, and compare logistic regression, XGBoost, LightGBM, CatBoost, and a Cox PH survival baseline on the same cutoffs. "
+        "How are you defining the labels for employees still active at cutoff?"
+    )
+    report = run_quality_checks(
+        _draft(proposal),
+        request,
+        [],
+        screening_questions=["Target setup", "Data readiness", "Metrics", "Censoring"],
+    )
+
+    assert report.passed
+    assert filter_client_screening_questions(description, ["Target setup", "Data readiness"]) == []
 
 
 def test_quality_rejects_bid_without_concrete_solution_action() -> None:

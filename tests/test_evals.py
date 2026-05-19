@@ -19,11 +19,14 @@ from pathlib import Path
 
 import pytest
 
+from app.config import Settings
+from app.profile import load_agent_context
 from app.quality import run_quality_checks
 from app.schemas import BidDraft, GenerateBidRequest, QualityReport
 
 GOLDEN_SET_PATH = Path(__file__).parent / "eval" / "golden_set.json"
 MIN_QUALITY_SCORE = 0.60  # proposals scoring below this are regressions
+EVAL_CONTEXT = load_agent_context(Settings())
 
 
 # ---------------------------------------------------------------------------
@@ -37,13 +40,14 @@ def load_golden_set() -> list[dict]:
     return data.get("examples", [])
 
 
-def _make_draft(proposal: str, platform: str) -> BidDraft:
+def _make_draft(proposal: str, platform: str, proof_used: list[str] | None = None) -> BidDraft:
     return BidDraft(
         platform=platform,
         preview_hook=proposal[:120],
         proposal=proposal,
         copy_ready_text=proposal,
         suggested_terms="",
+        profile_proof_used=proof_used or [],
     )
 
 
@@ -52,7 +56,12 @@ def _make_request(job_post: str, platform: str) -> GenerateBidRequest:
 
 
 def _static_score(draft: BidDraft, request: GenerateBidRequest) -> QualityReport:
-    return run_quality_checks(draft, request, banned_phrases=[], profile="")
+    return run_quality_checks(
+        draft,
+        request,
+        banned_phrases=EVAL_CONTEXT.banned_phrases,
+        profile=EVAL_CONTEXT.profile,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -66,7 +75,7 @@ def test_golden_proposal_passes_static_quality(example: dict):
     platform = example.get("platform", "upwork")
     job_post = example["job_post"]
 
-    draft = _make_draft(proposal, platform)
+    draft = _make_draft(proposal, platform, example.get("profile_proof_used"))
     request = _make_request(job_post, platform)
     report = _static_score(draft, request)
 
@@ -81,7 +90,11 @@ def test_golden_proposal_passes_static_quality(example: dict):
 @pytest.mark.parametrize("example", load_golden_set(), ids=lambda e: e["id"])
 def test_golden_proposal_static_score_above_threshold(example: dict):
     """Every golden proposal must score above MIN_QUALITY_SCORE on static checks."""
-    draft = _make_draft(example["ideal_proposal"], example.get("platform", "upwork"))
+    draft = _make_draft(
+        example["ideal_proposal"],
+        example.get("platform", "upwork"),
+        example.get("profile_proof_used"),
+    )
     request = _make_request(example["job_post"], example.get("platform", "upwork"))
     report = _static_score(draft, request)
 

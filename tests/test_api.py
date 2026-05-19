@@ -1,6 +1,8 @@
+from types import SimpleNamespace
+
 from fastapi.testclient import TestClient
 
-from app.main import app, get_agent
+from app.main import app, get_agent, get_outcome_tracker
 from app.schemas import (
     BidDraft,
     GenerateBidResponse,
@@ -12,7 +14,22 @@ from app.schemas import (
 )
 
 
+class FakeRAG:
+    def __init__(self) -> None:
+        self.stored: list[dict] = []
+        self.updated: list[tuple[str, str]] = []
+
+    def store(self, **kwargs):  # type: ignore[no-untyped-def]
+        self.stored.append(kwargs)
+
+    def update_outcome(self, run_id: str, outcome: str) -> None:
+        self.updated.append((run_id, outcome))
+
+
 class FakeAgent:
+    def __init__(self) -> None:
+        self.rag = FakeRAG()
+
     def generate_bid(self, request):  # type: ignore[no-untyped-def]
         return GenerateBidResponse(
             analysis=JobAnalysis(
@@ -67,6 +84,7 @@ class FakeStreamAgent:
         self.settings = FakeStreamSettings(checkpoint_path)
         self._run_logger = FakeRunLogger()
         self._cost_tracker = FakeCostTracker()
+        self.rag = FakeRAG()
         self.prompt_version = "test-version"
 
     def score_job(self, request):  # type: ignore[no-untyped-def]
@@ -115,6 +133,25 @@ class FakeStreamAgent:
         return draft
 
 
+class FakeOutcomeTracker:
+    def __init__(self) -> None:
+        self.upserts: list[tuple[str, str, str | None]] = []
+
+    def upsert(self, run_id: str, status: str, notes: str | None = None) -> dict:
+        self.upserts.append((run_id, status, notes))
+        return {
+            "run_id": run_id,
+            "status": status,
+            "notes": notes,
+            "recorded_at": "2026-05-19T00:00:00+00:00",
+            "updated_at": "2026-05-19T00:00:00+00:00",
+        }
+
+
+class FakeCritiqueAgent:
+    context = SimpleNamespace(banned_phrases=[], profile="")
+
+
 def test_generate_bid_endpoint_with_fake_agent() -> None:
     app.dependency_overrides[get_agent] = lambda: FakeAgent()
     client = TestClient(app)
@@ -135,7 +172,8 @@ def test_generate_bid_endpoint_with_fake_agent() -> None:
 
 
 def test_generate_bid_stream_endpoint_uses_async_graph(tmp_path) -> None:
-    app.dependency_overrides[get_agent] = lambda: FakeStreamAgent(tmp_path / "stream.sqlite")
+    fake = FakeStreamAgent(tmp_path / "stream.sqlite")
+    app.dependency_overrides[get_agent] = lambda: fake
     client = TestClient(app)
 
     response = client.post(
@@ -153,6 +191,60 @@ def test_generate_bid_stream_endpoint_uses_async_graph(tmp_path) -> None:
     assert '"event": "node_complete"' in response.text
     assert '"event": "done"' in response.text
     assert '"status": "success"' in response.text
+    assert fake.rag.stored == [
+        {
+            "run_id": fake.rag.stored[0]["run_id"],
+            "job_text": "Need a Python FastAPI automation to sync CRM data and reduce manual entry.",
+            "proposal": "Your data entry bottleneck can be removed with a small API automation.",
+            "platform": "upwork",
+        }
+    ]
+
+
+def test_bid_outcome_updates_rag_store() -> None:
+    fake_agent = FakeAgent()
+    fake_tracker = FakeOutcomeTracker()
+    app.dependency_overrides[get_agent] = lambda: fake_agent
+    app.dependency_overrides[get_outcome_tracker] = lambda: fake_tracker
+    client = TestClient(app)
+
+    response = client.post(
+        "/bids/run-123/outcome",
+        json={"status": "responded", "notes": "Client replied."},
+    )
+
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "responded"
+    assert fake_tracker.upserts == [("run-123", "responded", "Client replied.")]
+    assert fake_agent.rag.updated == [("run-123", "responded")]
+
+
+def test_re_critique_reports_nonzero_score_when_static_checks_pass() -> None:
+    app.dependency_overrides[get_agent] = lambda: FakeCritiqueAgent()
+    client = TestClient(app)
+
+    response = client.post(
+        "/re-critique",
+        json={
+            "platform": "upwork",
+            "description": "Need a Python FastAPI automation to sync CRM data and reduce manual entry.",
+            "text": (
+                "Your Python CRM sync can be removed with a focused FastAPI service that keeps both systems aligned. "
+                "I would start by mapping the source fields and failure cases, then build typed REST endpoints, add retry "
+                "handling for API errors, and log each sync attempt so your team can see what changed. I have built "
+                "Python/FastAPI APIs and data pipelines for production workflows, so I would keep this small, testable, "
+                "and easy to hand over. Which CRM fields are most important to sync first?"
+            ),
+        },
+    )
+
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()["passed"] is True
+    assert response.json()["score"] == 1.0
 
 
 def test_home_page_loads() -> None:

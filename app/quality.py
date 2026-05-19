@@ -97,6 +97,21 @@ JOB_SPECIFIC_TERMS = (
     "localstorage",
     "broker",
     "stripe",
+    "tabular",
+    "classification",
+    "turnover",
+    "employee",
+    "temporal",
+    "time-series",
+    "forecast",
+    "forecasting",
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "shap",
+    "survival",
+    "cox",
+    "logistic regression",
 )
 
 DIRECT_ANSWER_REQUEST_PATTERN = re.compile(
@@ -174,6 +189,40 @@ def _requirement_keywords(requirement: str) -> list[str]:
         if normalized not in keywords:
             keywords.append(normalized)
     return keywords[:24]
+
+
+def filter_client_screening_questions(
+    description: str,
+    screening_questions: list[str] | None,
+) -> list[str]:
+    """Keep only questions/requirements the client actually asked the bidder to answer."""
+    if not screening_questions:
+        return []
+
+    cleaned = [item.strip() for item in screening_questions if item and item.strip()]
+    if not cleaned:
+        return []
+
+    direct_answer_count = _direct_answer_required_count(description)
+    if direct_answer_count:
+        return cleaned
+
+    if "?" not in description:
+        return []
+
+    description_lower = description.lower()
+    filtered: list[str] = []
+    for item in cleaned:
+        if "?" not in item:
+            continue
+        keywords = _requirement_keywords(item)
+        if not keywords:
+            filtered.append(item)
+            continue
+        matches = sum(1 for keyword in keywords if keyword in description_lower)
+        if matches >= min(2, len(keywords)):
+            filtered.append(item)
+    return filtered
 
 
 def _direct_answer_section_matches_requirement(section: str, requirement: str) -> bool:
@@ -283,7 +332,11 @@ def run_quality_checks(
         )
 
     non_empty_lines = [line for line in copy_text.splitlines() if line.strip()]
-    required_answer_items = screening_questions or _extract_numbered_requirements(request.description)
+    filtered_screening_questions = filter_client_screening_questions(
+        request.description,
+        screening_questions,
+    )
+    required_answer_items = filtered_screening_questions or _extract_numbered_requirements(request.description)
     direct_answer_required_count = _direct_answer_required_count(request.description)
     if required_answer_items:
         direct_answer_required_count = max(direct_answer_required_count, min(len(required_answer_items), 5))
